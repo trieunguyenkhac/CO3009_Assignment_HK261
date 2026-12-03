@@ -104,9 +104,18 @@ $(BUILD_DIR)/%.bin: $(BUILD_DIR)/%.elf | $(BUILD_DIR)
 	$(CP) -O binary -S $< $@
 
 $(BUILD_DIR):
-	mkdir $(BUILD_DIR)
+	if not exist $(BUILD_DIR) mkdir $(BUILD_DIR)
 
 clean:
-	-rm -rf $(BUILD_DIR)
+	if exist $(BUILD_DIR) rmdir /s /q $(BUILD_DIR)
 
-.PHONY: all clean
+test:
+	gcc -DUNIT_TEST -Wall -Wextra -Werror -std=c11 -ICore/Inc -ITests \
+		Tests/mock_hal.c Tests/test_suite.c \
+		Core/Src/scheduler.c Core/Src/software_timer.c Core/Src/button.c \
+		Core/Src/traffic_light.c Core/Src/dht20.c Core/Src/lcd.c \
+		Core/Src/global.c Core/Src/fsm_automatic.c Core/Src/fsm_manual.c \
+		Core/Src/fsm_tuning.c -lm -o Tests/run_tests.exe
+	Tests/run_tests.exe
+
+.PHONY: all clean test
