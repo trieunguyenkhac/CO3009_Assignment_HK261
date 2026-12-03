@@ -1,0 +1,23 @@
+# Build outputs (STM32CubeIDE & Make)
+Debug/
+Release/
+build/
+*.o
+*.d
+*.elf
+*.hex
+*.bin
+*.map
+*.su
+*.list
+*.lst
+*.exe
+
+# IDE & OS metadata
+.metadata/
+.settings/
+*.launch
+.DS_Store
+Thumbs.db
+*.swp
+*~
