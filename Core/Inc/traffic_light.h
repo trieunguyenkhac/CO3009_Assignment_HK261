@@ -16,22 +16,21 @@
 #define TRAFFIC_ROAD_2          2U
 
 /*
- * 2-bit truth table for CO3009 Grove Traffic Light modules (Step 3.2).
+ * 2-bit truth table for CO3009 Grove Traffic Light modules (verified on hardware):
  * Each module receives 2 GPIO lines (A, B) encoding 4 states:
  *   (0, 0) -> OFF
- *   (0, 1) -> GREEN
- *   (1, 0) -> AMBER (YELLOW)
+ *   (0, 1) -> AMBER (YELLOW)
+ *   (1, 0) -> GREEN
  *   (1, 1) -> RED
- * Adjust these defines after verifying your physical kit in HW_TEST_MODE = 2.
  */
 #define TL_CODE_OFF_A           0U
 #define TL_CODE_OFF_B           0U
 
-#define TL_CODE_GREEN_A         0U
-#define TL_CODE_GREEN_B         1U
+#define TL_CODE_GREEN_A         1U
+#define TL_CODE_GREEN_B         0U
 
-#define TL_CODE_AMBER_A         1U
-#define TL_CODE_AMBER_B         0U
+#define TL_CODE_AMBER_A         0U
+#define TL_CODE_AMBER_B         1U
 
 #define TL_CODE_RED_A           1U
 #define TL_CODE_RED_B           1U

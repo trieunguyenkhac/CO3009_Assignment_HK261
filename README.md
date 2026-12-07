@@ -30,7 +30,7 @@ Hệ thống điều khiển đèn giao thông cho ngã tư 2 tuyến đường 
 > **Lưu ý phần cứng quan trọng:**
 > 1. `SYS → Debug = Serial Wire` (`__HAL_AFIO_REMAP_SWJ_NOJTAG()`) vừa bảo vệ khả năng nạp lại ST-Link, vừa giải phóng `PB3` (`D3`) và `PB4` (`D5`) khỏi chức năng JTAG mặc định.
 > 2. `I2C1` được remap sang `PB8/PB9` (`__HAL_AFIO_REMAP_I2C1_ENABLE()`) khớp khe I2C đỏ GROVE và tránh xung đột với `PB6` (`D10 / BTN_4`).
-> 3. Nếu bộ kit thực tế có bảng chân 2-bit đèn hoặc mức logic nút khác mặc định, chỉ cần điều chỉnh macro trong `Core/Inc/traffic_light.h` (`TL_CODE_*`) và `Core/Inc/button.h` (`BTN_ACTIVE_LOW`), hoặc bật `HW_TEST_MODE` (`1..4`) trong `Core/Inc/main.h` để tự kiểm chứng theo Bước 3.
+> 3. Bảng tổ hợp 2-bit module đèn đã được kiểm chứng thực tế trên mạch XNUCLEO-F103RB: `(0,0) = Tắt`, `(0,1) = Vàng`, `(1,0) = Xanh`, `(1,1) = Đỏ` (cấu hình trong `Core/Inc/traffic_light.h` — `TL_CODE_*`). Nếu kit khác có thứ tự dây hoặc mức nút khác, chỉnh `TL_CODE_*` / `BTN_ACTIVE_LOW` hoặc bật `HW_TEST_MODE` (`1..4`) trong `Core/Inc/main.h`.
 
 ## 3. Cấu trúc thư mục
 
