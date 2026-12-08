@@ -339,10 +339,21 @@ static void test_dht20_crc_conversion_and_oneshot_scheduler(void)
 
 static void test_lcd_autodetect_and_dirty_diff(void)
 {
+    /* 1. PCF8574 (OhStem 0x21): verify single-nibble 4-bit handshake + dirty diff */
     mock_hal_reset();
     mock_set_lcd_i2c_addr(0x21U);
     lcd_init();
     ASSERT_TRUE(lcd_is_ready() == 1U && lcd_get_address() == 0x21U, "auto-detected 0x21");
+    ASSERT_TRUE(lcd_get_controller() == LCD_CTRL_PCF8574, "PCF8574 controller detected");
+
+    /* First 4 TX must be 3-byte SINGLE-NIBBLE packets (0x30, 0x30, 0x30, 0x20) */
+    ASSERT_TRUE(mock_get_i2c_tx_log_size(0) == 3U && (mock_get_i2c_tx_log_byte(0, 0) & 0xF0U) == 0x30U, "nibble 1 = 0x3");
+    ASSERT_TRUE(mock_get_i2c_tx_log_size(1) == 3U && (mock_get_i2c_tx_log_byte(1, 0) & 0xF0U) == 0x30U, "nibble 2 = 0x3");
+    ASSERT_TRUE(mock_get_i2c_tx_log_size(2) == 3U && (mock_get_i2c_tx_log_byte(2, 0) & 0xF0U) == 0x30U, "nibble 3 = 0x3");
+    ASSERT_TRUE(mock_get_i2c_tx_log_size(3) == 3U && (mock_get_i2c_tx_log_byte(3, 0) & 0xF0U) == 0x20U, "nibble 4 = 0x2 (1 nibble!)");
+    /* 5th TX must be 6-byte full 4-bit command 0x28 */
+    ASSERT_TRUE(mock_get_i2c_tx_log_size(4) == 6U && (mock_get_i2c_tx_log_byte(4, 0) & 0xF0U) == 0x20U
+                && (mock_get_i2c_tx_log_byte(4, 3) & 0xF0U) == 0x80U, "cmd 0x28 aligned");
 
     lcd_set_line(0U, "AUTO R1:05 G2:03");
     lcd_set_line(1U, "T:26.5C H:64.2%");
@@ -360,6 +371,21 @@ static void test_lcd_autodetect_and_dirty_diff(void)
     lcd_set_line(0U, "AUTO R1:04 G2:02");
     lcd_update_task();
     ASSERT_TRUE(mock_get_i2c_tx_count() > tx_after_draw, "dirty row updated");
+
+    /* 2. Native I2C AiP31068 / Grove LCD (0x3E): verify 2-byte native protocol */
+    mock_hal_reset();
+    mock_set_lcd_i2c_addr(0x3EU);
+    lcd_init();
+    ASSERT_TRUE(lcd_is_ready() == 1U && lcd_get_address() == 0x3EU, "auto-detected 0x3E");
+    ASSERT_TRUE(lcd_get_controller() == LCD_CTRL_AIP31068, "AiP31068 controller detected");
+    ASSERT_TRUE(mock_get_i2c_tx_log_size(0) == 2U && mock_get_i2c_tx_log_byte(0, 0) == 0x80U
+                && mock_get_i2c_tx_log_byte(0, 1) == 0x38U, "AiP31068 cmd 0x38");
+    uint32_t before_char = mock_get_i2c_tx_count();
+    lcd_set_line(0U, "A");
+    lcd_update_task();
+    ASSERT_TRUE(mock_get_i2c_tx_log_size(before_char + 1U) == 2U
+                && mock_get_i2c_tx_log_byte(before_char + 1U, 0) == 0x40U
+                && mock_get_i2c_tx_log_byte(before_char + 1U, 1) == 'A', "AiP31068 char 'A'");
 }
 
 /* ---------------------------------------------------------------------------
@@ -397,6 +423,14 @@ static void press_button_clean(uint8_t btn_idx)
     step_scheduler_ticks(5U); /* 50 ms press (>30 ms debounce) */
     mock_set_button_raw(btn_idx, 0U);
     step_scheduler_ticks(5U); /* 50 ms release */
+}
+
+static void long_press_button_clean(uint8_t btn_idx)
+{
+    mock_set_button_raw(btn_idx, 1U);
+    step_scheduler_ticks(108U); /* 1080 ms hold (>30 ms debounce + 1000 ms long press) */
+    mock_set_button_raw(btn_idx, 0U);
+    step_scheduler_ticks(5U);   /* 50 ms release */
 }
 
 static void test_full_auto_manual_tuning_workflow_and_edge_cases(void)
@@ -497,6 +531,62 @@ static void test_full_auto_manual_tuning_workflow_and_edge_cases(void)
     ASSERT_TRUE(traffic_get_safety_fault_count() == 0U, "ZERO safety faults");
 }
 
+static void test_tuning_bidirectional_auto_balance(void)
+{
+    init_full_system();
+    SCH_Dispatch_Tasks();
+    step_scheduler_ticks(2U);
+
+    /* Enter TUNING mode: AUTO -> MANUAL -> TUNE_RED (defaults: R=5, G=3, A=2) */
+    press_button_clean(BTN_MODE);
+    press_button_clean(BTN_MODE);
+    ASSERT_TRUE(g_status == TUNE_RED, "entered TUNE_RED for auto-balance");
+
+    /* Case 1: RED > GREEN + AMBER (R=8, G=3, A=2 -> 8 > 5) => set GREEN = RED - AMBER = 6 */
+    press_button_clean(BTN_INC); /* 6 */
+    press_button_clean(BTN_INC); /* 7 */
+    press_button_clean(BTN_INC); /* 8 */
+    ASSERT_TRUE(g_tmp_red == 8U && g_tmp_green == 3U && g_tmp_amber == 2U, "staging R=8,G=3,A=2");
+
+    long_press_button_clean(BTN_CONFIRM);
+    ASSERT_TRUE(g_status == TUNE_RED, "stayed in TUNE_RED after R>G+A auto-balance");
+    ASSERT_TRUE(g_tmp_red == 8U && g_tmp_green == 6U && g_tmp_amber == 2U,
+                "R>G+A balanced GREEN = RED - AMBER (8/6/2)");
+    ASSERT_TRUE(strncmp(lcd_get_line(1U), "BAL: G = R - A!", 15U) == 0,
+                "LCD toast shows BAL: G = R - A!");
+
+    /* Short-press CONFIRM now commits 8/6/2 and returns to AUTO */
+    press_button_clean(BTN_CONFIRM);
+    ASSERT_TRUE(g_time_red == 8U && g_time_green == 6U && g_time_amber == 2U, "committed 8/6/2");
+    ASSERT_TRUE(g_status == AUTO_RED1_GREEN2 || g_status == AUTO_INIT, "returned to AUTO");
+
+    /* Case 2: RED < GREEN + AMBER (R=8, G=8, A=2 -> 8 < 10) => set RED = GREEN + AMBER = 10 */
+    press_button_clean(BTN_MODE); /* -> MANUAL */
+    press_button_clean(BTN_MODE); /* -> TUNE_RED */
+    press_button_clean(BTN_MODE); /* -> TUNE_GREEN */
+    ASSERT_TRUE(g_status == TUNE_GREEN, "entered TUNE_GREEN");
+    press_button_clean(BTN_INC);  /* G=7 */
+    press_button_clean(BTN_INC);  /* G=8 */
+    ASSERT_TRUE(g_tmp_red == 8U && g_tmp_green == 8U && g_tmp_amber == 2U, "staging R=8,G=8,A=2");
+
+    long_press_button_clean(BTN_CONFIRM);
+    ASSERT_TRUE(g_status == TUNE_GREEN, "stayed in TUNE_GREEN after R<G+A auto-balance");
+    ASSERT_TRUE(g_tmp_red == 10U && g_tmp_green == 8U && g_tmp_amber == 2U,
+                "R<G+A balanced RED = GREEN + AMBER (10/8/2)");
+    ASSERT_TRUE(strncmp(lcd_get_line(1U), "BAL: R = G + A!", 15U) == 0,
+                "LCD toast shows BAL: R = G + A!");
+
+    /* Case 3: Overflow guard when R < G + A and G + A > 99s */
+    g_tmp_red   = 10U;
+    g_tmp_green = 60U;
+    g_tmp_amber = 50U;
+    long_press_button_clean(BTN_CONFIRM);
+    ASSERT_TRUE(g_tmp_red == 10U && g_tmp_green == 60U && g_tmp_amber == 50U,
+                "overflow G+A>99s rejected without corrupting staging");
+    ASSERT_TRUE(strncmp(lcd_get_line(1U), "ERR: G+A > 99s!", 15U) == 0,
+                "LCD toast shows ERR: G+A > 99s!");
+}
+
 static void test_10_minute_stability_stress_test(void)
 {
     init_full_system();
@@ -534,6 +624,7 @@ int main(void)
     RUN_TEST(test_dht20_crc_conversion_and_oneshot_scheduler);
     RUN_TEST(test_lcd_autodetect_and_dirty_diff);
     RUN_TEST(test_full_auto_manual_tuning_workflow_and_edge_cases);
+    RUN_TEST(test_tuning_bidirectional_auto_balance);
     RUN_TEST(test_10_minute_stability_stress_test);
 
     printf("=== Summary: %d PASSED, %d FAILED ===\n", g_tests_passed, g_tests_failed);

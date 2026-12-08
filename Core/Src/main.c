@@ -63,6 +63,9 @@ int main(void)
     button_init();
     traffic_init();
     global_init();
+
+    /* Allow LCD & I2C peripherals >=100 ms to stabilize after power-on */
+    HAL_Delay(100U);
     lcd_init();
     dht20_init();
 

@@ -23,6 +23,10 @@ static uint8_t  s_mock_dht20_frame[7]  = { 0x18, 0, 0, 0, 0, 0, 0 };
 static uint32_t s_i2c_tx_count         = 0U;
 static uint32_t s_dual_green_glitches  = 0U;
 
+#define MOCK_I2C_LOG_CAP 64U
+static uint16_t s_i2c_log_size[MOCK_I2C_LOG_CAP];
+static uint8_t  s_i2c_log_data[MOCK_I2C_LOG_CAP][8];
+
 static void check_physical_dual_green_invariant(void)
 {
     uint8_t r1_a = (MOCK_GPIOB.odr & TL1_A_Pin) ? 1U : 0U;
@@ -52,6 +56,8 @@ void mock_hal_reset(void)
     s_mock_lcd_addr_7bit  = 0x21U;
     s_i2c_tx_count        = 0U;
     s_dual_green_glitches = 0U;
+    memset(s_i2c_log_size, 0, sizeof(s_i2c_log_size));
+    memset(s_i2c_log_data, 0, sizeof(s_i2c_log_data));
     memset(s_mock_dht20_frame, 0, sizeof(s_mock_dht20_frame));
     s_mock_dht20_frame[0] = 0x18U;
 }
@@ -91,6 +97,16 @@ void mock_set_dht20_frame(const uint8_t frame[7])
 uint32_t mock_get_i2c_tx_count(void)
 {
     return s_i2c_tx_count;
+}
+
+uint16_t mock_get_i2c_tx_log_size(uint32_t idx)
+{
+    return (idx < MOCK_I2C_LOG_CAP) ? s_i2c_log_size[idx] : 0U;
+}
+
+uint8_t mock_get_i2c_tx_log_byte(uint32_t idx, uint8_t byte_pos)
+{
+    return (idx < MOCK_I2C_LOG_CAP && byte_pos < 8U) ? s_i2c_log_data[idx][byte_pos] : 0U;
 }
 
 uint32_t mock_get_dual_green_glitches(void)
@@ -155,9 +171,14 @@ HAL_StatusTypeDef HAL_I2C_IsDeviceReady(I2C_HandleTypeDef *hi2c, uint16_t DevAdd
 HAL_StatusTypeDef HAL_I2C_Master_Transmit(I2C_HandleTypeDef *hi2c, uint16_t DevAddress,
                                           uint8_t *pData, uint16_t Size, uint32_t Timeout)
 {
-    (void)hi2c; (void)pData; (void)Size; (void)Timeout;
+    (void)hi2c; (void)Timeout;
     uint8_t addr7 = (uint8_t)(DevAddress >> 1);
     if (addr7 == DHT20_I2C_ADDR_7BIT || (s_mock_lcd_addr_7bit != 0U && addr7 == s_mock_lcd_addr_7bit)) {
+        if (s_i2c_tx_count < MOCK_I2C_LOG_CAP && pData != NULL) {
+            s_i2c_log_size[s_i2c_tx_count] = Size;
+            uint16_t copy_len = (Size < 8U) ? Size : 8U;
+            memcpy(s_i2c_log_data[s_i2c_tx_count], pData, copy_len);
+        }
         s_i2c_tx_count++;
         return HAL_OK;
     }
