@@ -79,6 +79,8 @@ void     mock_set_button_raw(uint8_t btn_idx, uint8_t pressed);
 void     mock_set_lcd_i2c_addr(uint8_t addr_7bit);
 void     mock_set_dht20_frame(const uint8_t frame[7]);
 uint32_t mock_get_i2c_tx_count(void);
+uint16_t mock_get_i2c_tx_log_size(uint32_t idx);
+uint8_t  mock_get_i2c_tx_log_byte(uint32_t idx, uint8_t byte_pos);
 uint32_t mock_get_dual_green_glitches(void);
 void     mock_reset_dual_green_glitches(void);
 void     mock_get_tl_raw_bits(uint8_t road, uint8_t *a, uint8_t *b);
