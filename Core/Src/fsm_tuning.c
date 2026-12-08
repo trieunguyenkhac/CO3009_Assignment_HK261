@@ -75,14 +75,29 @@ static uint8_t fsm_tuning_handle_confirm_and_reset(void)
         return 0U;
     }
 
-    /* Long-press BTN_CONFIRM: Auto-balance RED = GREEN + AMBER helper */
+    /* Long-press BTN_CONFIRM: Bidirectional auto-balance helper
+     *   - If RED > GREEN + AMBER: keep RED & AMBER, set GREEN = RED - AMBER
+     *   - If RED < GREEN + AMBER: keep GREEN & AMBER, set RED = GREEN + AMBER
+     */
     if (button_is_long_pressed(BTN_CONFIRM) != 0U) {
         uint16_t sum = (uint16_t)g_tmp_green + (uint16_t)g_tmp_amber;
-        if (sum >= MIN_TIME_RED && sum <= MAX_TIME_RED) {
-            g_tmp_red = (uint8_t)sum;
-            global_show_toast("AUTO-BALANCED!  ", 100U);
+        if ((uint16_t)g_tmp_red > sum) {
+            uint16_t new_green = (uint16_t)g_tmp_red - (uint16_t)g_tmp_amber;
+            if (new_green >= MIN_TIME_GREEN && new_green <= MAX_TIME_GREEN) {
+                g_tmp_green = (uint8_t)new_green;
+                global_show_toast("BAL: G = R - A! ", 100U);
+            } else {
+                global_show_toast("ERR: OUT RANGE! ", TOAST_DURATION_TICKS);
+            }
+        } else if ((uint16_t)g_tmp_red < sum) {
+            if (sum >= MIN_TIME_RED && sum <= MAX_TIME_RED) {
+                g_tmp_red = (uint8_t)sum;
+                global_show_toast("BAL: R = G + A! ", 100U);
+            } else {
+                global_show_toast("ERR: G+A > 99s! ", TOAST_DURATION_TICKS);
+            }
         } else {
-            global_show_toast("ERR: G+A > 99s! ", TOAST_DURATION_TICKS);
+            global_show_toast("ALREADY BALANCED", 100U);
         }
         return 0U;
     }
