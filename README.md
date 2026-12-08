@@ -67,14 +67,18 @@ CO3009_TrafficLight/
 
 ## 4. Hướng dẫn Build, Nạp chương trình & Kiểm thử
 
-### Cách 1: Dùng STM32CubeIDE (Khuyến nghị khi nạp mạch thực tế)
+### Cách 1: Dùng STM32CubeIDE & STM32CubeProgrammer (Khuyến nghị khi nạp mạch thực tế)
 1. Clone mã nguồn:
    ```bash
    git clone https://github.com/trieunguyenkhac/CO3009_Assignment_HK261.git
    ```
-2. Mở **STM32CubeIDE** → `File` → `Open Projects from File System...` → chọn thư mục `CO3009_TrafficLight`.
-3. Kiểm tra trong `CO3009_TrafficLight.ioc`: Board `NUCLEO-F103RB`, `SYS → Debug = Serial Wire`.
-4. Build dự án (`Ctrl + B`) và nạp xuống mạch XNUCLEO-F103RB qua ST-Link (`Run` / `Debug`).
+2. Mở **STM32CubeIDE** → `File` → `Import...` → `General` → `Existing Projects into Workspace` → nhấn **Browse...** chọn thư mục dự án (`CO3009_TrafficLight` / thư mục chứa tệp `.project`) → nhấn **Finish**.
+3. Kiểm tra cấu hình trong `CO3009_TrafficLight.ioc`: Board `NUCLEO-F103RB`, `SYS → Debug = Serial Wire`.
+4. Biên dịch dự án (**Build** — `Ctrl + B`) để tạo tệp thực thi (`.elf` / `.hex` / `.bin`).
+5. **Kết nối board qua STM32CubeProgrammer trước khi nạp**: Cắm mạch **XNUCLEO-F103RB** vào máy tính qua cổng ST-Link, mở **STM32CubeProgrammer**, chọn giao diện **ST-LINK** (SWD) và nhấn **Connect** để kết nối với board (nếu mạch không nhận, đổi Mode sang `Under Reset` rồi bấm **Connect**).
+6. **Nạp chương trình xuống board**:
+   - Nạp trực tiếp trên **STM32CubeProgrammer**: mở tệp vừa biên dịch (`Debug/CO3009_TrafficLight.elf` hoặc `build/CO3009_TrafficLight.hex`) → nhấn **Download / Start Programming**, sau đó nhấn nút **RESET** trên mạch để chạy.
+   - Hoặc nếu nạp bằng nút **Run / Debug** trong **STM32CubeIDE**: nhấn **Disconnect** trên STM32CubeProgrammer trước (để giải phóng cổng ST-Link), rồi nhấn **Run** trên STM32CubeIDE.
 
 ### Cách 2: Biên dịch bằng Makefile (GNU Arm Embedded Toolchain)
 ```bash
